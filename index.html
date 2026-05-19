@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Remolque Móvil — Ohmbres Recargados</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{background:#050c18;overflow:hidden;font-family:'SF Pro Display','Segoe UI',system-ui,sans-serif}
+canvas{display:block;touch-action:none}
+
+/* ── TOP BAR ── */
+#topbar{
+  position:fixed;top:0;left:0;right:0;z-index:100;
+  background:linear-gradient(180deg,rgba(5,12,24,.96)0%,transparent 100%);
+  padding:18px 22px 50px;
+  display:flex;align-items:flex-start;justify-content:space-between;
+  pointer-events:none;
+}
+#logo h1{font-size:13px;font-weight:700;color:#00C49A;letter-spacing:.12em;text-transform:uppercase}
+#logo p{font-size:10px;color:rgba(255,255,255,.38);margin-top:3px;letter-spacing:.04em}
+#trl-badge{
+  background:rgba(0,196,154,.12);border:1px solid rgba(0,196,154,.3);
+  border-radius:20px;padding:6px 12px;
+  font-size:10px;font-weight:700;color:#00C49A;letter-spacing:.08em;
+  pointer-events:auto;
+}
+
+/* ── SPECS PANEL ── */
+#specs{
+  position:fixed;top:74px;right:16px;z-index:100;
+  background:rgba(8,18,34,.92);border:1px solid rgba(255,255,255,.07);
+  border-radius:14px;padding:14px 16px;min-width:152px;
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  opacity:0;transition:opacity .35s,transform .35s;
+  transform:translateX(8px);
+}
+#specs.show{opacity:1;transform:translateX(0)}
+.sp{display:flex;flex-direction:column;margin-bottom:11px;padding-bottom:11px;border-bottom:1px solid rgba(255,255,255,.05)}
+.sp:last-child{margin-bottom:0;padding-bottom:0;border-bottom:none}
+.sp-lbl{font-size:9px;color:rgba(255,255,255,.32);text-transform:uppercase;letter-spacing:.1em}
+.sp-val{font-size:14px;font-weight:700;color:#fff;margin-top:2px}
+.sp-val em{color:#00C49A;font-style:normal}
+
+/* ── BOTTOM CONTROLS ── */
+#controls{
+  position:fixed;bottom:0;left:0;right:0;z-index:100;
+  background:linear-gradient(0deg,rgba(5,12,24,.97)0%,transparent 100%);
+  padding:44px 20px 30px;
+  display:flex;flex-direction:column;align-items:center;gap:10px;
+}
+#hint{font-size:10.5px;color:rgba(255,255,255,.28);letter-spacing:.06em;text-align:center}
+#btns{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.btn{
+  padding:9px 16px;border-radius:22px;border:none;cursor:pointer;
+  font-size:11.5px;font-weight:600;letter-spacing:.04em;
+  transition:all .2s;-webkit-user-select:none;user-select:none;
+}
+.btn-primary{background:#00C49A;color:#050c18}
+.btn-primary:active{transform:scale(.94);opacity:.85}
+.btn-sec{background:rgba(255,255,255,.06);color:rgba(255,255,255,.7);border:1px solid rgba(255,255,255,.1)}
+.btn-sec:active{transform:scale(.94)}
+.btn-sec.on{background:rgba(0,196,154,.14);color:#00C49A;border-color:rgba(0,196,154,.45)}
+
+/* ── INFO CARD ── */
+#card{
+  position:fixed;bottom:108px;left:50%;
+  transform:translateX(-50%) translateY(16px);
+  z-index:200;width:min(380px,92vw);
+  background:rgba(8,18,34,.97);
+  border:1px solid rgba(0,196,154,.28);
+  border-radius:18px;padding:20px 22px 18px;
+  backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);
+  box-shadow:0 24px 64px rgba(0,0,0,.7),0 0 0 1px rgba(0,196,154,.08),inset 0 1px 0 rgba(255,255,255,.05);
+  opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;
+}
+#card.show{opacity:1;transform:translateX(-50%) translateY(0);pointer-events:auto}
+#card-close{position:absolute;top:14px;right:16px;background:none;border:none;color:rgba(255,255,255,.25);font-size:18px;cursor:pointer;padding:4px 6px;border-radius:6px}
+#card-close:hover{color:#fff;background:rgba(255,255,255,.07)}
+#card-icon{font-size:28px;margin-bottom:10px}
+#card-tag{font-size:9px;font-weight:700;color:#00C49A;letter-spacing:.12em;text-transform:uppercase;margin-bottom:4px}
+#card-title{font-size:15px;font-weight:700;color:#fff;margin-bottom:3px}
+#card-sub{font-size:11px;color:rgba(255,255,255,.38);margin-bottom:12px}
+#card-body{font-size:12.5px;color:rgba(255,255,255,.75);line-height:1.65}
+.card-stat{
+  display:inline-flex;align-items:center;gap:6px;
+  background:rgba(0,196,154,.1);border:1px solid rgba(0,196,154,.2);
+  border-radius:8px;padding:5px 10px;margin:8px 4px 0 0;
+  font-size:11px;color:#00C49A;font-weight:600;
+}
+
+/* ── 3D LABELS ── */
+.lbl3d{
+  position:fixed;pointer-events:none;z-index:80;
+  display:flex;align-items:center;gap:5px;
+  transform:translate(-50%,-50%);
+  opacity:0;transition:opacity .3s;
+}
+.lbl3d.vis{opacity:1}
+.lbl-dot{
+  width:7px;height:7px;border-radius:50%;
+  background:#00C49A;box-shadow:0 0 10px #00C49A;flex-shrink:0;
+  animation:dotpulse 2.2s infinite;
+}
+.lbl-line{width:24px;height:1px;background:linear-gradient(90deg,#00C49A,transparent)}
+.lbl-txt{
+  background:rgba(0,196,154,.1);border:1px solid rgba(0,196,154,.35);
+  color:#00C49A;font-size:9.5px;font-weight:700;
+  padding:3px 8px;border-radius:6px;white-space:nowrap;letter-spacing:.05em;
+}
+@keyframes dotpulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(1.4)}}
+
+/* ── LOADING ── */
+#load{
+  position:fixed;inset:0;z-index:999;background:#050c18;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;
+  transition:opacity .6s;
+}
+#load.done{opacity:0;pointer-events:none}
+.ring{
+  width:46px;height:46px;border-radius:50%;
+  border:2px solid rgba(0,196,154,.15);border-top-color:#00C49A;
+  animation:spin .75s linear infinite;
+}
+#load p{font-size:11px;color:rgba(255,255,255,.35);letter-spacing:.12em;text-transform:uppercase}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<div id="load"><div class="ring"></div><p>Construyendo modelo 3D…</p></div>
+
+<div id="topbar">
+  <div id="logo">
+    <h1>⚡ Ohmbres Recargados</h1>
+    <p>Remolque Móvil · Banco LiFePO₄ · Grupo 4 · IELE 2 · Uniandes</p>
+  </div>
+  <div id="trl-badge">TRL 2 ← AQUÍ</div>
+</div>
+
+<div id="specs">
+  <div class="sp"><span class="sp-lbl">Energía almacenada</span><span class="sp-val"><em>250–320</em> kWh</span></div>
+  <div class="sp"><span class="sp-lbl">Potencia descarga</span><span class="sp-val"><em>50–75</em> kW DC</span></div>
+  <div class="sp"><span class="sp-lbl">Vehículos / ciclo</span><span class="sp-val"><em>4–6</em> autos</span></div>
+  <div class="sp"><span class="sp-lbl">Peso total</span><span class="sp-val">&lt; <em>3.500</em> kg</span></div>
+  <div class="sp"><span class="sp-lbl">Eficiencia conv.</span><span class="sp-val"><em>92–95</em> %</span></div>
+  <div class="sp"><span class="sp-lbl">CAPEX estimado</span><span class="sp-val">~<em>USD 32K</em></span></div>
+</div>
+
+<div id="labelsWrap"></div>
+
+<div id="card">
+  <button id="card-close">✕</button>
+  <div id="card-icon"></div>
+  <div id="card-tag"></div>
+  <div id="card-title"></div>
+  <div id="card-sub"></div>
+  <div id="card-body"></div>
+</div>
+
+<div id="controls">
+  <div id="hint">Toca un componente · Arrastra para rotar · Pellizca para zoom</div>
+  <div id="btns">
+    <button class="btn btn-primary" id="bRot">⟳ Auto-rotar</button>
+    <button class="btn btn-sec" id="bLbl">🏷 Etiquetas</button>
+    <button class="btn btn-sec" id="bSpc">📋 Specs</button>
+    <button class="btn btn-sec" id="bRst">↺ Resetear</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+// ═══════════════════════════════════════════════════
+// RENDERER & SCENE
+// ═══════════════════════════════════════════════════
+const W=innerWidth,H=innerHeight;
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(W,H);
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.05;
+renderer.outputEncoding=THREE.sRGBEncoding;
+document.body.appendChild(renderer.domElement);
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x050c18);
+scene.fog=new THREE.FogExp2(0x050c18,0.015);
+
+const camera=new THREE.PerspectiveCamera(42,W/H,0.1,300);
+camera.position.set(12,7,16);
+
+const orbit=new THREE.OrbitControls(camera,renderer.domElement);
+orbit.enableDamping=true;orbit.dampingFactor=0.055;
+orbit.minDistance=6;orbit.maxDistance=40;
+orbit.maxPolarAngle=Math.PI*.50;
+orbit.target.set(0,1.4,0);
+orbit.autoRotate=true;orbit.autoRotateSpeed=0.55;
+orbit.update();
+
+// ═══════════════════════════════════════════════════
+// LIGHTING
+// ═══════════════════════════════════════════════════
+scene.add(new THREE.AmbientLight(0x7090c0,0.32));
+scene.add(new THREE.HemisphereLight(0x8ab4f8,0x1a2a3a,0.4));
+
+const sun=new THREE.DirectionalLight(0xfff8ee,1.5);
+sun.position.set(9,14,7);
+sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-15;sun.shadow.camera.right=15;
+sun.shadow.camera.top=15;sun.shadow.camera.bottom=-15;
+sun.shadow.camera.near=.5;sun.shadow.camera.far=60;
+sun.shadow.bias=-.0015;
+scene.add(sun);
+
+const fill=new THREE.DirectionalLight(0x4090d0,.55);
+fill.position.set(-10,5,-8);scene.add(fill);
+
+const tealGlow=new THREE.PointLight(0x00C49A,1.8,20);
+tealGlow.position.set(0,5,5);scene.add(tealGlow);
+
+const underLight=new THREE.PointLight(0x1a3a5a,.6,10);
+underLight.position.set(0,.5,0);scene.add(underLight);
+
+// ═══════════════════════════════════════════════════
+// FLOOR
+// ═══════════════════════════════════════════════════
+const floorMat=new THREE.MeshStandardMaterial({
+  color:0x080f1c,roughness:.92,metalness:.08,
+  envMapIntensity:.3
+});
+const floorMesh=new THREE.Mesh(new THREE.PlaneGeometry(80,80),floorMat);
+floorMesh.rotation.x=-Math.PI/2;floorMesh.receiveShadow=true;
+scene.add(floorMesh);
+
+// Grid
+const grid=new THREE.GridHelper(70,70,0x00C49A,0x0b1e36);
+grid.material.transparent=true;grid.material.opacity=.15;
+scene.add(grid);
+
+// Floor accent circle
+const circleGeo=new THREE.RingGeometry(5.5,5.7,64);
+const circleMat=new THREE.MeshBasicMaterial({color:0x00C49A,transparent:true,opacity:.08,side:THREE.DoubleSide});
+const circle=new THREE.Mesh(circleGeo,circleMat);
+circle.rotation.x=-Math.PI/2;circle.position.y=.01;
+scene.add(circle);
+
+// ═══════════════════════════════════════════════════
+// MATERIAL LIBRARY
+// ═══════════════════════════════════════════════════
+const mk=(hex,r=.5,m=.1,em=null,ei=0,op=1)=>{
+  const mat=new THREE.MeshStandardMaterial({
+    color:hex,roughness:r,metalness:m,transparent:op<1,opacity:op
+  });
+  if(em){mat.emissive=new THREE.Color(em);mat.emissiveIntensity=ei;}
+  return mat;
+};
+const M={
+  // chassis / structure
+  chassis   :mk(0x1c2535,.65,.85),
+  steel     :mk(0x2a3a4a,.5,.9),
+  darkSteel :mk(0x141f2e,.7,.7),
+  // body panels
+  bodyBase  :mk(0x0c1b30,.52,.18),
+  bodyDark  :mk(0x091525,.6,.2),
+  bodyMid   :mk(0x112240,.48,.15),
+  panelLine :mk(0x060e1a,.8,.3),
+  panelEdge :mk(0x182d47,.55,.5),
+  // accents
+  tealLED   :mk(0x00C49A,.2,.6,0x00C49A,1.2),
+  tealDim   :mk(0x005a4a,.4,.5,0x00C49A,.4),
+  tealGlass :new THREE.MeshStandardMaterial({color:0x00C49A,transparent:true,opacity:.22,roughness:.1,metalness:.6}),
+  amber     :mk(0xF59E0B,.3,.4,0xF59E0B,.9),
+  amberDim  :mk(0x8a5800,.5,.3,0xF59E0B,.3),
+  red       :mk(0xef4444,.3,.3,0xef4444,.7),
+  green     :mk(0x22C55E,.3,.3,0x22C55E,.8),
+  blue      :mk(0x3b82f6,.3,.4,0x3b82f6,.6),
+  // wheels
+  tyre      :mk(0x0e1318,.95,.02),
+  tyreSide  :mk(0x1a2025,.88,.05),
+  rim       :mk(0x7090a8,.25,.95),
+  rimDark   :mk(0x3a4f60,.4,.8),
+  hubCap    :mk(0xb0c8d8,.2,.98),
+  // connector/hardware
+  connector :mk(0x2a3d52,.5,.75),
+  connInner :mk(0x0a1220,.8,.4),
+  rubber    :mk(0x141c24,.9,.02),
+  silver    :mk(0x90a8b8,.25,.92),
+  plastic   :mk(0x1a2535,.75,.1),
+  // misc
+  glass     :new THREE.MeshStandardMaterial({color:0x6ab4d4,transparent:true,opacity:.18,roughness:.08,metalness:.5}),
+  orange    :mk(0xf97316,.5,.2,0xf97316,.35),
+  white     :mk(0xd8e8f0,.7,.05),
+  black     :mk(0x050a10,.8,.02),
+};
+
+// ═══════════════════════════════════════════════════
+// GEOMETRY HELPERS
+// ═══════════════════════════════════════════════════
+const trailerGroup=new THREE.Group();
+scene.add(trailerGroup);
+
+const clickables=[];
+
+function addClick(mesh,info){clickables.push({mesh,info});return mesh;}
+
+function B(w,h,d,mat,x=0,y=0,z=0,rx=0,ry=0,rz=0,cast=true){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+  m.position.set(x,y,z);m.rotation.set(rx,ry,rz);
+  if(cast){m.castShadow=true;m.receiveShadow=true;}
+  trailerGroup.add(m);return m;
+}
+function C(rt,rb,h,seg,mat,x=0,y=0,z=0,rx=0,ry=0,rz=0){
+  const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg),mat);
+  m.position.set(x,y,z);m.rotation.set(rx,ry,rz);
+  m.castShadow=true;m.receiveShadow=true;
+  trailerGroup.add(m);return m;
+}
+function Sp(r,w,h,mat,x=0,y=0,z=0){
+  const m=new THREE.Mesh(new THREE.SphereGeometry(r,w,h),mat);
+  m.position.set(x,y,z);m.castShadow=true;
+  trailerGroup.add(m);return m;
+}
+function Tr(R,r,seg,mat,x=0,y=0,z=0,rx=0,ry=0,rz=0){
+  const m=new THREE.Mesh(new THREE.TorusGeometry(R,r,12,seg),mat);
+  m.position.set(x,y,z);m.rotation.set(rx,ry,rz);
+  m.castShadow=true;trailerGroup.add(m);return m;
+}
+// Edge lines on a box (panel detail)
+function edgeBox(w,h,d,color,x,y,z,ry=0){
+  const geo=new THREE.EdgesGeometry(new THREE.BoxGeometry(w,h,d));
+  const line=new THREE.LineSegments(geo,new THREE.LineBasicMaterial({color,transparent:true,opacity:.35}));
+  line.position.set(x,y,z);line.rotation.y=ry;
+  trailerGroup.add(line);
+}
+
+// ═══════════════════════════════════════════════════
+// TRAILER DIMENSIONS
+// ═══════════════════════════════════════════════════
+// Length: 11 units ≈ 5.5m | Width: 4.4 | Chassis base: y=0.05–0.55 | Body: y=0.55–3.3
+const CY = 0.05; // chassis base Y
+
+// ═══════════════════════════════════════════════════
+// 1. CHASSIS ASSEMBLY
+// ═══════════════════════════════════════════════════
+// Main longitudinal beams (I-beams simulated)
+B(11,.22,.24,M.chassis, 0, CY+.11, 1.65); // right rail
+B(11,.22,.24,M.chassis, 0, CY+.11,-1.65); // left rail
+B(11,.1,.5,M.darkSteel, 0, CY+.05, 1.65); // right flange
+B(11,.1,.5,M.darkSteel, 0, CY+.05,-1.65); // left flange
+B(11,.1,.5,M.darkSteel, 0, CY+.22, 1.65);
+B(11,.1,.5,M.darkSteel, 0, CY+.22,-1.65);
+
+// Cross members
+[-3.8,-1.2,1.2,3.8].forEach(x=>{
+  B(.18,.2,3.5,M.steel, x,CY+.1,0);
+});
+// End plates
+B(.18,.35,4.2,M.chassis,-5.5,CY+.17,0);
+B(.18,.35,4.2,M.chassis, 5.5,CY+.17,0);
+
+// Deck plates (between rails)
+B(11,.06,3.3,M.darkSteel,0,CY+.28,0);
+
+// Outer chassis skin
+B(11,.35,4.4,M.chassis,0,CY+.17,0);
+
+// ── Corner outriggers (stabilizer pads) ──
+[[-5.0,2.1],[-5.0,-2.1],[5.0,2.1],[5.0,-2.1]].forEach(([x,z])=>{
+  B(.28,.5,.28,M.steel,x,CY-.08,z);   // vertical post
+  B(.4,.08,.4,M.darkSteel,x,CY-.34,z);  // foot pad
+});
+
+// ═══════════════════════════════════════════════════
+// 2. HITCH ASSEMBLY (front = negative X)
+// ═══════════════════════════════════════════════════
+// A-frame arms
+B(2.2,.16,.14,M.chassis,-6.55,CY+.28, .8, 0,.18,0);
+B(2.2,.16,.14,M.chassis,-6.55,CY+.28,-.8, 0,-.18,0);
+// Hitch nose plate
+B(.14,.32,.9,M.steel,-7.6,CY+.28,0);
+// Jockey wheel (front stabilizer)
+B(.1,.5,.08,M.darkSteel,-6.9,CY-.05,0);
+C(.14,.14,.14,12,M.rubber,-6.9,CY-.36,0,Math.PI/2,0,0);
+// Coupler housing
+B(.32,.26,.36,M.silver,-7.7,CY+.4,0);
+const hitchBall=Sp(.17,14,10,M.hubCap,-7.82,CY+.3,0);
+addClick(hitchBall,{
+  tag:'ENGANCHE VIAL',icon:'🚛',title:'Sistema de Enganche y Tiro',sub:'Compatible con tracción ligera — sin licencia especial',
+  body:'Enganche de bola estándar tipo B (50 mm) compatible con cualquier camioneta pick-up con capacidad de tiro. El remolque completo pesa menos de 3.500 kg, clasificándolo para tracción ligera en Colombia. Se puede reposicionar a un nuevo barrio o punto de demanda en menos de 30 minutos.',
+  stats:['3.500 kg máx.','< 30 min reubicación','Estándar vial COL']
+});
+
+// Safety chains
+[-0.15,0.15].forEach(z=>{
+  for(let i=0;i<4;i++){
+    C(.03,.03,.25,8,M.darkSteel,-7.5+i*.12,CY+.1,z,0,0,Math.PI/6*(i%2?1:-1));
+  }
+});
+
+// ═══════════════════════════════════════════════════
+// 3. WHEEL ASSEMBLIES — 2 axles × 2 wheels
+// NOTE: wheels at z=±2.2, axle runs along Z → rx = PI/2
+// ═══════════════════════════════════════════════════
+const AXLE_X=[-3.0,3.0]; // rear and front axle positions
+const WHEEL_Z=2.22;       // distance from center to wheel
+
+AXLE_X.forEach(ax=>{
+  // Axle tube
+  C(.11,.11,4.6,12,M.darkSteel, ax,.74,0,Math.PI/2,0,0);
+
+  [WHEEL_Z,-WHEEL_Z].forEach(wz=>{
+    const side=wz>0?1:-1;
+
+    // Outer tyre
+    C(.72,.72,.52,32,M.tyre, ax,.74,wz, Math.PI/2,0,0);
+    // Tyre sidewall (inner face)
+    C(.72,.72,.03,32,M.tyreSide, ax,.74,wz+(side*.24), Math.PI/2,0,0);
+    // Tyre outer face
+    C(.72,.72,.03,32,M.tyreSide, ax,.74,wz-(side*.24), Math.PI/2,0,0);
+    // Tyre shoulder rings
+    Tr(.67,.055,36,M.tyreSide, ax,.74,wz, Math.PI/2,0,0);
+
+    // Rim shell
+    C(.58,.58,.54,24,M.rim, ax,.74,wz, Math.PI/2,0,0);
+    // Rim inner
+    C(.38,.38,.56,24,M.rimDark, ax,.74,wz, Math.PI/2,0,0);
+
+    // 5 Spokes (proper wheel design)
+    for(let s=0;s<5;s++){
+      const ang=s*(Math.PI*2/5);
+      const sy=.74+Math.cos(ang)*.32;
+      const sz=wz+Math.sin(ang)*.32;
+      // spoke bar
+      const spk=new THREE.Mesh(new THREE.BoxGeometry(.06,.28,.5),M.rim);
+      spk.position.set(ax,sy,sz);
+      spk.rotation.set(0,0,ang);
+      trailerGroup.add(spk);
+    }
+
+    // Hub cap disc
+    C(.32,.32,.06,20,M.hubCap, ax,.74,wz+(side*.3), Math.PI/2,0,0);
+    // Hub center bolt
+    C(.08,.08,.1,8,M.silver, ax,.74,wz+(side*.34), Math.PI/2,0,0);
+    // 5 lug nuts
+    for(let n=0;n<5;n++){
+      const na=n*(Math.PI*2/5)+(Math.PI/10);
+      C(.035,.035,.06,6,M.silver,
+        ax,
+        .74+Math.cos(na)*.2,
+        wz+(side*.32)+Math.sin(na)*.2*(wz>0?1:1),
+        Math.PI/2,0,0
+      );
+    }
+
+    // Brake drum (visible behind rim)
+    C(.48,.48,.14,20,M.darkSteel, ax,.74,wz-(side*.22), Math.PI/2,0,0);
+    // Brake caliper hint
+    B(.12,.18,.06,M.steel, ax,.74+.46,wz-(side*.2));
+  });
+
+  // Leaf spring mounts
+  [-1.1,1.1].forEach(z=>{
+    B(1.2,.1,.14,M.chassis,ax,CY+.32,z);
+    B(.14,.22,.14,M.steel,ax-(.5),CY+.32,z);
+    B(.14,.22,.14,M.steel,ax+(.5),CY+.32,z);
+  });
+});
+
+// Mud flaps (rear axle)
+[-WHEEL_Z,WHEEL_Z].forEach(wz=>{
+  B(.06,.6,.55,M.rubber,3.75,.62,wz);
+});
+
+// ═══════════════════════════════════════════════════
+// 4. BODY — OUTER SHELL
+// ═══════════════════════════════════════════════════
+// Main body envelope  (y: 0.55 → 3.25, height=2.7)
+const BY=0.55; // body base Y
+const BH=2.7;  // body height
+const BL=10.8; // body length
+const BW=4.1;  // body width
+
+// Bottom skirt panel
+B(BL,.22,BW,M.panelEdge,0,BY+.11,0);
+
+// Main body sides (left / right)
+// Right side (z > 0): battery vents + connectors
+// Left side (z < 0): branding + cable panels
+B(BL,BH,.09,M.bodyBase,0,BY+BH/2, BW/2+.04);  // right outer
+B(BL,BH,.09,M.bodyBase,0,BY+BH/2,-BW/2-.04);  // left outer
+
+// Front panel (electronics section) — x negative
+B(.09,BH,BW,M.bodyDark,-BL/2,BY+BH/2,0);
+// Rear panel (battery section) — x positive  
+B(.09,BH,BW,M.bodyBase, BL/2,BY+BH/2,0);
+
+// Roof panel
+B(BL,.1,BW,M.panelEdge,0,BY+BH+.05,0);
+// Roof inner
+B(BL,.06,BW-.1,M.bodyDark,0,BY+BH+.04,0);
+
+// Body corners (vertical trim)
+[-BL/2+.05, BL/2-.05].forEach(x=>{
+  [-BW/2-.02,BW/2+.02].forEach(z=>{
+    B(.12,BH,.12,M.panelEdge,x,BY+BH/2,z);
+  });
+});
+// Horizontal trim bands
+[BY+.3, BY+BH/2-.05, BY+BH-.25].forEach(y=>{
+  B(BL+.1,.07,BW+.1,M.panelLine,0,y,0);
+});
+// Vertical panel divider (splits battery / electronics sections)
+B(.08,BH,BW+.12,M.panelLine,-1.2,BY+BH/2,0);
+
+// ── Panel detail lines (right side - battery section) ──
+for(let i=0;i<3;i++){
+  for(let j=0;j<2;j++){
+    edgeBox(2.6,1.0,.05, 0x1a4060, 1.0+i*2.9-1.5, BY+.9+j*1.15, BW/2+.05);
+  }
+}
+
+// ── Rear door (battery access) ──
+const rearDoor=B(BL*.18,BH*.72,.1,M.bodyMid, BL/2-.02,BY+BH/2+.1,.6);
+addClick(rearDoor,{
+  tag:'ACCESO BATERÍA',icon:'🔓',title:'Panel de Acceso al Banco de Baterías',sub:'Acceso de mantenimiento y diagnóstico',
+  body:'Puerta de acceso sellada con cierre de cuarto de vuelta. Permite inspección visual de las celdas LiFePO₄, conexión del equipo de diagnóstico BMS y reemplazo modular de celdas sin necesidad de obra. Protección IP65 contra polvo y agua.',
+  stats:['Protección IP65','Acceso modular','Cierre Q-turn']
+});
+// Door handle
+B(.05,.22,.06,M.silver,BL/2+.05,BY+BH/2+.05,.4);
+// Door hinges
+[BY+.6,BY+BH-.35].forEach(y=>{
+  B(.07,.12,.12,M.steel,BL/2+.03,y,.94);
+});
+
+// ═══════════════════════════════════════════════════
+// 5. VENTILATION SYSTEM (right side — battery section)
+// ═══════════════════════════════════════════════════
+// Louvered vent panels
+for(let vx=0;vx<3;vx++){
+  const vxpos=-4.0+vx*3.2;
+  // Vent housing
+  B(2.4,1.0,.14,M.bodyDark,vxpos,BY+1.5,BW/2+.02);
+  edgeBox(2.4,1.0,.16, 0x00C49A, vxpos,BY+1.5,BW/2+.06);
+  // Louver slats
+  for(let sl=0;sl<7;sl++){
+    B(2.2,.06,.1,M.panelEdge,vxpos,BY+.9+sl*.16,BW/2+.1);
+  }
+  // Vent inner shadow
+  B(2.3,.96,.02,M.connInner,vxpos,BY+1.5,BW/2+.03);
+}
+
+const ventMesh=B(2.4,1.0,.14,M.bodyDark,3.0,BY+1.5,BW/2+.02);
+addClick(ventMesh,{
+  tag:'VENTILACIÓN ACTIVA',icon:'💨',title:'Sistema de Gestión Térmica',sub:'Refrigeración activa del banco LiFePO₄',
+  body:'Ventilación activa con sensores de temperatura en cada módulo de batería. El sistema mantiene el rango óptimo de operación (15–45 °C). Las baterías LiFePO₄ son las más seguras del mercado: sin riesgo de thermal runaway que tienen las NMC o NCA.',
+  stats:['Rango: 15–45 °C','Sin thermal runaway','Sensores por módulo']
+});
+
+// ═══════════════════════════════════════════════════
+// 6. ELECTRONICS BAY (front section — left of divider)
+// ═══════════════════════════════════════════════════
+// HMI Touchscreen
+const screen=B(1.15,.75,.08,M.glass,-4.5,BY+2.0,BW/2+.05);
+addClick(screen,{
+  tag:'CONTROL HMI',icon:'🖥️',title:'Panel HMI — Control y Monitoreo',sub:'Interfaz táctil del sistema embebido',
+  body:'Display táctil con el sistema de control embebido (edge computing). Muestra en tiempo real: estado de carga del banco (SOC %), temperatura por módulo, potencia de entrada/salida, y estado de cada conector DC. Opera de forma autónoma sin necesidad de conexión a internet.',
+  stats:['Edge computing','Sin internet permanente','Monitoreo en tiempo real']
+});
+// Screen bezel
+B(1.25,.85,.06,M.plastic,-4.5,BY+2.0,BW/2+.06);
+// Screen glow
+B(1.1,.7,.01,M.tealGlass,-4.5,BY+2.0,BW/2+.08);
+
+// Status LED bar (below screen)
+B(1.0,.06,.04,M.tealLED,-4.5,BY+1.5,BW/2+.08);
+B(.3,.06,.04,M.green,  -3.7,BY+1.5,BW/2+.08);
+B(.3,.06,.04,M.amber,  -5.3,BY+1.5,BW/2+.08);
+
+// ═══════════════════════════════════════════════════
+// 7. DC OUTPUT CONNECTORS (right side — CCS2 style)
+// ═══════════════════════════════════════════════════
+const dcZones=[-0.5,0.75,2.0,3.25];
+dcZones.forEach((zPos,i)=>{
+  // Housing box
+  const dcHousing=B(.13,.7,.7,M.connector,BL/2-.05,BY+1.5,BW/2+.08);
+
+  // This clickable represents the DC output
+  const dcMark=B(.1,.68,.68,M.bodyDark,BL/2-.04,BY+1.5,zPos-(3.25/2)+.8);
+  addClick(dcMark,{
+    tag:'SALIDA DC '+(i+1),icon:'⚡',title:`Puerto CCS2 — Salida DC ${i+1} de 4`,sub:'Carga rápida directa para vehículos eléctricos',
+    body:`Conector CCS2 (Combined Charging System Type 2) para carga DC rápida. Entrega entre 13 y 20 kW por puerto. Con los 4 puertos activos, la potencia total es de 50–75 kW — equivalente a los cargadores rápidos de centros comerciales. El banco alimenta directamente sin tocar la red en ese momento.`,
+    stats:['13–20 kW por puerto','CCS2 estándar','4 puertos simultáneos']
+  });
+
+  // CCS connector visual — Type 2 top + DC bottom
+  B(.08,.32,.3,M.connInner, BL/2-.02,BY+1.78,zPos-(3.25/2)+.8); // Type2 upper
+  B(.08,.3,.28,M.connInner, BL/2-.02,BY+1.38,zPos-(3.25/2)+.8); // DC lower
+  // Connector rim teal highlight
+  B(.06,.34,.32,M.tealDim,  BL/2,BY+1.78,zPos-(3.25/2)+.8);
+  B(.06,.32,.3,M.tealDim,   BL/2,BY+1.38,zPos-(3.25/2)+.8);
+  // Pin circles (6 pins type2)
+  for(let p=0;p<3;p++){
+    C(.03,.03,.1,8,M.silver, BL/2+.01,BY+1.65+p*.12,zPos-(3.25/2)+.72+Math.sin(p*.5)*.08, 0,Math.PI/2,0);
+    C(.03,.03,.1,8,M.silver, BL/2+.01,BY+1.65+p*.12,zPos-(3.25/2)+.88+Math.sin(p*.5)*.08, 0,Math.PI/2,0);
+  }
+  // LED indicator (green = ready)
+  B(.04,.04,.06,M.green, BL/2+.01,BY+2.08,zPos-(3.25/2)+.8);
+  // Dust cap hinge
+  B(.06,.05,.55,M.darkSteel, BL/2-.01,BY+2.15,zPos-(3.25/2)+.8);
+});
+
+// Overall DC side label
+const dcPanel=B(.1,BH*.55,3.2,M.bodyBase,BL/2+.02,BY+BH/2,.0);
+addClick(dcPanel,{
+  tag:'PANEL DC',icon:'⚡',title:'Panel de Salidas DC — 4 Conectores CCS2',sub:'50–75 kW potencia total de descarga',
+  body:'El panel derecho del remolque aloja los 4 conectores CCS2 de salida DC. Estos son el mismo estándar que usan los cargadores rápidos públicos en Colombia. El banco LiFePO₄ entrega la energía almacenada a los vehículos sin requerir picos instantáneos de la red eléctrica.',
+  stats:['4× CCS2 simultáneos','50–75 kW total','Sin pico en red']
+});
+
+// ═══════════════════════════════════════════════════
+// 8. AC INPUT PANEL (front face — electronics bay)
+// ═══════════════════════════════════════════════════
+// Housing
+const acBox=B(.1,.8,.75,M.connector,-BL/2-.03,BY+1.9,.6);
+addClick(acBox,{
+  tag:'ENTRADA AC',icon:'🔌',title:'Entrada AC — Red de Distribución',sub:'Carga lenta en horas valle de la red',
+  body:'Puerto de entrada de corriente alterna trifásica (400V / 32A) para carga del banco desde la red eléctrica. Se conecta durante la noche en horas de bajo consumo (horas valle). Desde el punto de vista del transformador, el remolque es simplemente una carga residencial más — sin picos ni sobrecargas.',
+  stats:['400V / 32A trifásica','Carga nocturna','Carga suave al trafo']
+});
+B(.08,.78,.73,M.connInner,-BL/2-.02,BY+1.9,.6);
+// Mennekes Type 2 connector shape
+C(.2,.2,.1,16,M.connector,-BL/2-.06,BY+1.9,.6, 0,Math.PI/2,0);
+C(.16,.16,.12,16,M.connInner,-BL/2-.08,BY+1.9,.6, 0,Math.PI/2,0);
+// Pins
+for(let p=0;p<7;p++){
+  const pa=p*(Math.PI*2/7);
+  C(.025,.025,.1,6,M.silver,-BL/2-.1,BY+1.9+Math.cos(pa)*.1,.6+Math.sin(pa)*.1, 0,Math.PI/2,0);
+}
+B(.04,.04,.06,M.amber,-BL/2-.04,BY+2.3,.5);  // status LED
+
+// ═══════════════════════════════════════════════════
+// 9. BATTERY MAIN MODULE (clickable center body)
+// ═══════════════════════════════════════════════════
+const battMain=B(BL*.52,BH*.8,BW-.12, M.bodyBase,1.5,BY+BH/2+.15,0);
+addClick(battMain,{
+  tag:'BANCO LiFePO₄',icon:'🔋',title:'Banco de Baterías LiFePO₄ — 250–320 kWh',sub:'Núcleo energético del sistema',
+  body:'El compartimento principal aloja entre 1.786 y 2.133 kg de celdas de litio hierro fosfato (LiFePO₄) organizadas en módulos de 48V. Esta química fue elegida por su seguridad (sin thermal runaway), larga vida útil (2.000+ ciclos a 80% DoD) y costo competitivo ($80–100 USD/kWh). La energía almacenada equivale a la batería completa de 6 carros eléctricos medianos.',
+  stats:['250–320 kWh útiles','2.000+ ciclos vida','80–100 USD/kWh']
+});
+
+// ═══════════════════════════════════════════════════
+// 10. BMS / CONVERTER MODULE (clickable)
+// ═══════════════════════════════════════════════════
+const bmsBox=B(BL*.2,BH*.65,BW*.7,M.converter,-3.5,BY+BH/2+.12,0);
+addClick(bmsBox,{
+  tag:'CONVERTIDOR DC-DC + BMS',icon:'⚙️',title:'Módulo Convertidor DC-DC y BMS',sub:'Eficiencia 92–95% · Control inteligente',
+  body:'El convertidor DC-DC bidireccional transforma la tensión del banco (nominalmente 400V DC) al voltaje de carga requerido por cada vehículo (hasta 500V DC según protocolo). El BMS monitorea en tiempo real voltaje, corriente y temperatura de cada celda, balanceando la carga y protegiendo ante cortocircuito, sobrecarga o sobrecalentamiento.',
+  stats:['η = 92–95%','BMS por celda','Bidireccional']
+});
+
+// Converter vents
+for(let v=0;v<5;v++){
+  B(1.4,.05,.42,M.panelLine,-3.5,BY+.7+v*.25,-BW/2-.04);
+}
+// Converter status indicator strip
+B(1.0,.06,.04,M.tealLED,-3.5,BY+BH+.02,0);
+
+// ═══════════════════════════════════════════════════
+// 11. ROOF SYSTEMS
+// ═══════════════════════════════════════════════════
+// Roof rails
+[-BW/2+.2, BW/2-.2].forEach(z=>{
+  B(BL+.1,.08,.08,M.steel,0,BY+BH+.1,z);
+});
+
+// HVAC unit (cooling)
+const hvac=B(2.5,.45,1.4,M.darkSteel,1.5,BY+BH+.27,0);
+addClick(hvac,{
+  tag:'HVAC ACTIVO',icon:'❄️',title:'Unidad de Refrigeración Activa',sub:'Control térmico del banco y electrónica',
+  body:'Sistema HVAC con compresor de baja potencia. Mantiene el banco de baterías y el módulo convertidor en su rango de temperatura óptima durante operación intensa. La gestión térmica activa aumenta hasta un 25% la vida útil de las celdas comparado con refrigeración pasiva.',
+  stats:['Refrigeración activa','Rango 15–45 °C','+25% vida útil']
+});
+// HVAC grille lines
+for(let g=0;g<8;g++) B(2.3,.06,.08,M.chassis,1.5,BY+BH+.22,-0.52+g*.16);
+// HVAC fan inlets
+[-0.45,0.45].forEach(z=>{
+  C(.28,.28,.04,16,M.connInner,1.5,BY+BH+.5,z,0,0,0);
+  C(.24,.24,.06,12,M.rim,1.5,BY+BH+.52,z,0,0,0);
+  // Fan blades hint
+  for(let f=0;f<4;f++){
+    const fa=f*(Math.PI/2);
+    B(.04,.04,.35,M.steel,1.5+Math.cos(fa)*.1,BY+BH+.52,z+Math.sin(fa)*.1,0,fa,0);
+  }
+});
+
+// Warning beacon (rotating light)
+C(.07,.07,.18,12,M.amber,3.8,BY+BH+.22,0);
+C(.1,.1,.04,12,M.amberDim,3.8,BY+BH+.3,0);
+
+// ═══════════════════════════════════════════════════
+// 12. LED ACCENT STRIPS (teal perimeter)
+// ═══════════════════════════════════════════════════
+// Top edge strips
+B(BL,.04,.04,M.tealLED,0,BY+BH+.06, BW/2+.04);
+B(BL,.04,.04,M.tealLED,0,BY+BH+.06,-BW/2-.04);
+// Bottom edge strips
+B(BL,.04,.04,M.tealDim,0,BY+.07, BW/2+.04);
+B(BL,.04,.04,M.tealDim,0,BY+.07,-BW/2-.04);
+// Corner verticals
+[[-BL/2+.04,-BW/2-.03],[BL/2-.04,-BW/2-.03],[-BL/2+.04,BW/2+.03],[BL/2-.04,BW/2+.03]].forEach(([x,z])=>{
+  B(.04,BH,.04,M.tealDim,x,BY+BH/2,z);
+});
+// Chassis perimeter strip
+B(BL+.06,.03,.03,M.tealDim,0,CY+.38,BW/2+.08);
+B(BL+.06,.03,.03,M.tealDim,0,CY+.38,-BW/2-.08);
+
+// ═══════════════════════════════════════════════════
+// 13. REAR LIGHTS
+// ═══════════════════════════════════════════════════
+// Brake / tail lights
+[-1.0,1.0].forEach(z=>{
+  B(.08,.3,.45,M.red,BL/2+.02,BY+BH-.35,z);
+  edgeBox(.1,.32,.47, 0xff4444, BL/2+.02,BY+BH-.35,z);
+});
+// Indicators
+[-1.65,1.65].forEach(z=>{
+  B(.08,.2,.32,M.amber,BL/2+.02,BY+BH-.35,z);
+});
+// Reverse white
+B(.08,.2,.32,M.white,BL/2+.02,BY+BH-.62,0);
+// License plate area
+B(.06,.26,.55,M.silver,BL/2+.02,BY+.58,0);
+B(.04,.22,.5,M.white,BL/2+.04,BY+.58,0);
+
+// ═══════════════════════════════════════════════════
+// 14. REFLECTIVE STRIPS & SAFETY
+// ═══════════════════════════════════════════════════
+// Side reflectors (orange)
+[-2.0,0,2.0].forEach(x=>{
+  B(.06,.12,.04,M.orange,x,BY+.2,BW/2+.06);
+  B(.06,.12,.04,M.orange,x,BY+.2,-BW/2-.06);
+});
+// Chevron warning pattern (rear, alternating)
+for(let c=0;c<6;c++){
+  B(.08,.32,.32,c%2===0?M.amber:M.black,BL/2+.02,BY+BH-.8+c*.32*.0,-.88+c*.35);
+}
+
+// Emergency stop button
+const eStop=C(.13,.13,.1,16,M.red,-2.5,BY+BH+.06,BW/2+.01);
+addClick(eStop,{
+  tag:'PARO DE EMERGENCIA',icon:'🔴',title:'Botón de Paro de Emergencia (E-Stop)',sub:'Desconexión total en < 50 ms',
+  body:'Botón de seta de paro de emergencia conforme a IEC 60947-5-5. Al activarlo, desconecta el banco de baterías del bus DC y todas las salidas en menos de 50 milisegundos mediante relés de estado sólido. Rearmado manual requerido. Certificación requerida por RETIE para operar en Colombia.',
+  stats:['< 50 ms respuesta','Certificación RETIE','Rearmado manual']
+});
+// E-stop ring
+Tr(.14,.02,24,M.white,-2.5,BY+BH+.06,BW/2+.03, Math.PI/2,0,0);
+
+// ═══════════════════════════════════════════════════
+// 15. BRANDING & SIGNAGE (left side)
+// ═══════════════════════════════════════════════════
+// Brand panel area
+const brandArea=B(3.2,.7,.08,M.tealDim,0,BY+2.3,-BW/2-.06);
+addClick(brandArea,{
+  tag:'PROYECTO',icon:'⚡',title:'Ohmbres Recargados — Grupo 4',sub:'Universidad de Los Andes · IELE 2 · 2025',
+  body:'Samuel Jaime (202512101) · Diego Rodríguez (202514269) · Samuel Gómez (202514878) · Zahir Velasquez (202515143). Proyecto de diseño e investigación: Sistema de Gestión de Carga para Vehículos Eléctricos en Redes de Distribución Urbanas.',
+  stats:['TRL 2 actual','Uniandes IELE 2','Grupo 4 — 2025']
+});
+// Decorative horizontal lines on left panel
+for(let l=0;l<4;l++){
+  B(3.0,.025,.04,M.tealDim,0,BY+1.8+l*.3,-BW/2-.06);
+}
+// KW spec graphic
+B(1.6,.28,.06,M.panelEdge,-2.5,BY+.9,-BW/2-.06);
+B(1.6,.28,.06,M.panelEdge, 1.2,BY+.9,-BW/2-.06);
+
+// QR panel hint
+B(.55,.55,.06,M.panelEdge,-4.0,BY+2.0,-BW/2-.06);
+for(let qi=0;qi<4;qi++){
+  for(let qj=0;qj<4;qj++){
+    if(Math.random()>.45) B(.1,.1,.04,M.tealDim,-4.25+qi*.14,BY+1.76+qj*.14,-BW/2-.08);
+  }
+}
+
+// ═══════════════════════════════════════════════════
+// 16. CABLE MANAGEMENT & MISC DETAILS
+// ═══════════════════════════════════════════════════
+// Cable tray under body
+B(8,.1,.3,M.darkSteel,0,CY+.43,0);
+// Tie down points
+[-4.0,-1.3,1.3,4.0].forEach(x=>{
+  C(.06,.06,.12,8,M.steel,x,CY+.38,BW/2+.12,Math.PI/2,0,0);
+  C(.06,.06,.12,8,M.steel,x,CY+.38,-BW/2-.12,Math.PI/2,0,0);
+});
+// Weld seam lines on chassis
+B(11,.03,.03,M.silver,0,CY+.28,1.0);
+B(11,.03,.03,M.silver,0,CY+.28,-1.0);
+
+// ═══════════════════════════════════════════════════
+// 3D LABELS SYSTEM
+// ═══════════════════════════════════════════════════
+const labelDefs=[
+  {p:new THREE.Vector3( 1.5,3.5,0),     txt:'Banco LiFePO₄ · 250–320 kWh'},
+  {p:new THREE.Vector3(-3.5,3.4,0),     txt:'Convertidor DC-DC + BMS'},
+  {p:new THREE.Vector3( 5.4,2.2, 3.0),  txt:'4× Salidas DC CCS2'},
+  {p:new THREE.Vector3(-5.4,2.0,-2.0),  txt:'Entrada AC Trifásica'},
+  {p:new THREE.Vector3( 1.5,3.9,0),     txt:'HVAC Refrigeración Activa'},
+  {p:new THREE.Vector3(-3.0,0.78, 3.5), txt:'Eje + Ruedas dobles'},
+  {p:new THREE.Vector3(-7.8,1.0,0),     txt:'Enganche vial estándar'},
+  {p:new THREE.Vector3(-5.0,3.4, 0.5),  txt:'HMI Control táctil'},
+];
+const lblWrap=document.getElementById('labelsWrap');
+const lblEls=[];
+let lblVis=false;
+labelDefs.forEach(def=>{
+  const el=document.createElement('div');
+  el.className='lbl3d';
+  el.innerHTML=`<div class="lbl-dot"></div><div class="lbl-line"></div><div class="lbl-txt">${def.txt}</div>`;
+  lblWrap.appendChild(el);
+  lblEls.push({el,p:def.p});
+});
+
+function updateLabels(){
+  if(!lblVis){lblEls.forEach(l=>l.el.classList.remove('vis'));return;}
+  const tmp=new THREE.Vector3();
+  lblEls.forEach(({el,p})=>{
+    tmp.copy(p);
+    const proj=tmp.project(camera);
+    if(proj.z<1&&proj.z>-1){
+      el.style.left=(( proj.x*.5+.5)*innerWidth)+'px';
+      el.style.top =((-proj.y*.5+.5)*innerHeight)+'px';
+      el.classList.add('vis');
+    }else{el.classList.remove('vis');}
+  });
+}
+
+// ═══════════════════════════════════════════════════
+// INFO CARD
+// ═══════════════════════════════════════════════════
+function showCard(info){
+  document.getElementById('card-icon').textContent=info.icon||'';
+  document.getElementById('card-tag').textContent=info.tag||'';
+  document.getElementById('card-title').textContent=info.title||'';
+  document.getElementById('card-sub').textContent=info.sub||'';
+  document.getElementById('card-body').innerHTML=
+    (info.body||'')+
+    (info.stats?'<div style="margin-top:10px">'+info.stats.map(s=>`<span class="card-stat">${s}</span>`).join('')+'</div>':'');
+  document.getElementById('card').classList.add('show');
+  orbit.autoRotate=false;
+  document.getElementById('bRot').classList.remove('on');
+  document.getElementById('bRot').textContent='⟳ Auto-rotar';
+}
+function hideCard(){document.getElementById('card').classList.remove('show');}
+document.getElementById('card-close').addEventListener('click',hideCard);
+
+// ═══════════════════════════════════════════════════
+// RAYCASTER
+// ═══════════════════════════════════════════════════
+const ray=new THREE.Raycaster();
+const mv=new THREE.Vector2();
+let tSX,tSY,tST;
+
+renderer.domElement.addEventListener('touchstart',e=>{
+  if(e.touches.length===1){
+    tSX=e.touches[0].clientX;tSY=e.touches[0].clientY;tST=Date.now();
+  }},{passive:true});
+
+renderer.domElement.addEventListener('touchend',e=>{
+  if(tSX===undefined)return;
+  const dx=Math.abs(e.changedTouches[0].clientX-tSX);
+  const dy=Math.abs(e.changedTouches[0].clientY-tSY);
+  if(dx<14&&dy<14&&Date.now()-tST<280)castRay(e.changedTouches[0].clientX,e.changedTouches[0].clientY);
+});
+renderer.domElement.addEventListener('click',e=>castRay(e.clientX,e.clientY));
+
+function castRay(cx,cy){
+  mv.x=(cx/innerWidth)*2-1;mv.y=-(cy/innerHeight)*2+1;
+  ray.setFromCamera(mv,camera);
+  const hits=ray.intersectObjects(clickables.map(c=>c.mesh),false);
+  if(hits.length){
+    const found=clickables.find(c=>c.mesh===hits[0].object);
+    if(found)showCard(found.info);
+  }else hideCard();
+}
+
+// ═══════════════════════════════════════════════════
+// BUTTONS
+// ═══════════════════════════════════════════════════
+const bRot=document.getElementById('bRot');
+bRot.addEventListener('click',()=>{
+  orbit.autoRotate=!orbit.autoRotate;
+  bRot.classList.toggle('on',orbit.autoRotate);
+  bRot.textContent=orbit.autoRotate?'⏸ Pausando':'⟳ Auto-rotar';
+  if(orbit.autoRotate)bRot.textContent='⏸ Rotar activo';
+});
+
+document.getElementById('bLbl').addEventListener('click',()=>{
+  lblVis=!lblVis;
+  document.getElementById('bLbl').classList.toggle('on',lblVis);
+  updateLabels();
+});
+
+const specsEl=document.getElementById('specs');
+document.getElementById('bSpc').addEventListener('click',()=>{
+  specsEl.classList.toggle('show');
+  document.getElementById('bSpc').classList.toggle('on',specsEl.classList.contains('show'));
+});
+
+document.getElementById('bRst').addEventListener('click',()=>{
+  camera.position.set(12,7,16);
+  orbit.target.set(0,1.4,0);
+  orbit.update();hideCard();
+  orbit.autoRotate=true;
+  bRot.classList.add('on');bRot.textContent='⏸ Rotar activo';
+});
+
+// ═══════════════════════════════════════════════════
+// ANIMATION LOOP
+// ═══════════════════════════════════════════════════
+let t=0;
+const warningLight=scene.getObjectByProperty ? null : null; // beacon ref
+function animate(){
+  requestAnimationFrame(animate);
+  t+=.016;
+  // Teal glow pulse
+  tealGlow.intensity=1.6+Math.sin(t*1.8)*.4;
+  // LED beacon rotation hint (pulsing amber)
+  scene.traverse(obj=>{
+    if(obj.isMesh&&obj.material===M.amber)
+      obj.material.emissiveIntensity=.6+Math.sin(t*3)*.35;
+  });
+  orbit.update();
+  updateLabels();
+  renderer.render(scene,camera);
+}
+
+// Resize
+window.addEventListener('resize',()=>{
+  camera.aspect=innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+});
+
+// Start
+setTimeout(()=>{
+  document.getElementById('load').classList.add('done');
+  setTimeout(()=>{document.getElementById('load').remove();},700);
+  setTimeout(()=>{
+    specsEl.classList.add('show');
+    document.getElementById('bSpc').classList.add('on');
+    document.getElementById('bRot').classList.add('on');
+    document.getElementById('bRot').textContent='⏸ Rotar activo';
+  },900);
+},700);
+
+animate();
+</script>
+</body>
+</html>
